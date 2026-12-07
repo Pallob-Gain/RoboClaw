@@ -36,7 +36,7 @@ let motor_settings = {
         ki: 4.0000,
         kd: 1.0000,
         kiMax: 33,
-        deadzoon: 10,
+        deadzone: 10,
         min: 0,
         max: 38880,
         accel: 500,
@@ -70,9 +70,11 @@ motor_driver.onError((err) => {
     }
 });
 
+//browser input is untrusted: keep the speed within -100..100 % (negative = reverse) and the state a real boolean
+const toPercent = (value) => Math.min(100, Math.max(-100, Number(value) || 0));
+
 let motor_last_percent = 0;
 let motor_last_state = false;
-let motor_running_thread=null;
 
 
 
@@ -85,6 +87,7 @@ const stopMotorSpin=async ()=>{
 }
 
 const setMotorState = async (state) => {
+    state = state === true;
     motor_last_state = state;
     try {
         if (state) await startMotorSpin(MAX_MOTOR_SPEED * (motor_last_percent / 100));
@@ -98,7 +101,7 @@ const setMotorState = async (state) => {
 }
 
 const setMotorSpeed = async (speed) => {
-    motor_last_percent = Number(speed);
+    motor_last_percent = toPercent(speed);
     try {
         if (motor_last_state) await startMotorSpin(MAX_MOTOR_SPEED * (motor_last_percent / 100));
     }
@@ -132,16 +135,6 @@ io.on('connection', io_client => {
         catch (err) {
             console.log('error:', err);
         }
-    });
-
-    io_client.on('laser-intensity-value', async (data) => {
-        console.log('laser-intensity-value', data);
-        await setLaserIntensity(data);
-    });
-
-    io_client.on('laser-state-controller', async (data) => {
-        console.log('laser-state-controller', data);
-        await setLaserState(data);
     });
 
     io_client.on('disconnect', () => {
