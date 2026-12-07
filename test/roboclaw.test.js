@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { serialSystem, roboClaw, ExactMotorDriver } = require('../lib/index.js');
 
 const ADDRESS = 128;
-const READ_COMMANDS = new Set([15, 16, 17, 18, 19, 21, 24, 47, 49, 78, 82, 83, 90, 135, 136]);
+const READ_COMMANDS = new Set([15, 16, 17, 18, 19, 21, 24, 25, 47, 48, 49, 55, 56, 63, 64, 78, 82, 83, 90, 135, 136]);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -75,6 +75,14 @@ test('a reply with a bad CRC is retried', async () => {
     });
     assert.equal(await rc.readMainBatteryVoltage(ADDRESS), '24.00');
     assert.equal(bus.packets.length, 2);
+    assert.equal(rc.failed_attempts, 1, 'the retried attempt is counted');
+    assert.match(rc.last_failed_attempt.error, /CRC mismatch for GETMBATT! Received \[00 f0 00 00\].*not a valid reply/);
+});
+
+test('a CRC error names the command the stray bytes belong to', async () => {
+    const payload = [0, 0, 0x17, 0x6E, 0, 0, 0x17, 0x6E];
+    const { rc } = await makeRig({ 136: () => ({ chunks: [withCrc([ADDRESS, 135], payload)] }) }); //an M1 reply to an M2 request
+    await assert.rejects(rc.readData(ADDRESS, 136, 8, { raw: true, retry: false }), /valid reply to GETM1MAXCURRENT: a late or misdirected reply/);
 });
 
 test('status decodes the full 32-bit word with the rev 5.7 bit layout', async () => {
@@ -212,6 +220,22 @@ test('position PID sends the deadzone for both motors (old "deadzoon" key still 
         await rc[pid](ADDRESS, { kp: 1, ki: 0, kd: 0, deadzoon: 7 });
         assert.deepEqual(bus.packets.at(-1).slice(18, 22), [0, 0, 0, 7], `${pid} deadzoon`);
     }
+});
+
+test('PID settings read back in the same shape they are written', async () => {
+    const u32 = (value) => [(value >>> 24) & 0xFF, (value >>> 16) & 0xFF, (value >>> 8) & 0xFF, value & 0xFF];
+    const { rc } = await makeRig({
+        55: [...u32(2 * 65536), ...u32(65536 / 2), ...u32(0), ...u32(2600)], //P, I, D, QPPS
+        63: [...u32(110 * 1024), ...u32(4 * 1024), ...u32(4000 * 1024), ...u32(33), ...u32(10), ...u32(-5), ...u32(38880)],
+    });
+    assert.deepEqual(await rc.readM1VelocityPID(ADDRESS), { kp: 2, ki: 0.5, kd: 0, qpps: 2600 });
+    assert.deepEqual(await rc.readM1PositionPID(ADDRESS), { kp: 110, ki: 4, kd: 4000, kiMax: 33, deadzone: 10, min: -5, max: 38880 });
+});
+
+test('logic battery and duty cycle readings', async () => {
+    const { rc } = await makeRig({ 25: [0, 120], 48: [0x40, 0x00, 0xC0, 0x00] }); //12.0V; +16384, -16384
+    assert.equal(await rc.readLogicBatteryVoltage(ADDRESS), '12.00');
+    assert.deepEqual(await rc.readPWMs(ADDRESS), [50, -50]);
 });
 
 test('serial timeout uses 100ms units', async () => {

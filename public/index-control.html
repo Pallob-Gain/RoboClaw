@@ -1,33 +1,280 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RoboClaw control</title>
     <style>
-        .slider-options {
-            width: 400px;
+        :root {
+            --bg: #f4f5f7;
+            --card: #ffffff;
+            --text: #1d2125;
+            --muted: #6b7280;
+            --line: #e3e5e8;
+            --ok: #1e7d34;
+            --ok-bg: #e5f4e8;
+            --err: #b42318;
+            --err-bg: #fdecea;
+            --warn: #8a5200;
+            --warn-bg: #fdf3e1;
+            --info: #1d5fb4;
+            --info-bg: #e6effb;
+            --off: #9aa0a6;
+            --off-bg: #f1f2f4;
+            --accent: #2563eb;
         }
 
-        .slider-list {
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            writing-mode: vertical-lr;
-            width: 400px;
+        * {
+            box-sizing: border-box;
         }
 
-        .slider-list option {
-            padding: 0;
-        }
-
-        .slider-options[type="range"] {
-            width: 400px;
+        body {
             margin: 0;
+            font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            padding: 14px 20px;
+            background: var(--card);
+            border-bottom: 1px solid var(--line);
+        }
+
+        h1 {
+            font-size: 18px;
+            margin: 0;
+        }
+
+        .sub {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 16px 20px 32px;
+        }
+
+        .card {
+            min-width: 0;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 14px 16px;
+        }
+
+        .card.wide {
+            grid-column: 1 / -1;
+        }
+
+        h2 {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 10px;
+            font-size: 12.5px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: var(--muted);
+        }
+
+        dl {
+            display: grid;
+            grid-template-columns: max-content 1fr;
+            gap: 6px 16px;
+            margin: 0;
+        }
+
+        dt {
+            color: var(--muted);
+        }
+
+        dd {
+            margin: 0;
+            font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-variant-numeric: tabular-nums;
+        }
+
+        th,
+        td {
+            padding: 6px 10px;
+            text-align: right;
+            border-bottom: 1px solid var(--line);
+        }
+
+        th:first-child,
+        td:first-child {
+            text-align: left;
+            color: var(--muted);
+            font-weight: normal;
+        }
+
+        thead th {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted);
+        }
+
+        .pill {
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--off-bg);
+            color: var(--muted);
+        }
+
+        .pill.ok {
+            background: var(--ok-bg);
+            color: var(--ok);
+        }
+
+        .pill.err {
+            background: var(--err-bg);
+            color: var(--err);
+        }
+
+        .summary {
+            margin: 0 0 10px;
+        }
+
+        .flags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .flag {
+            padding: 3px 10px;
+            border: 1px solid transparent;
+            border-radius: 999px;
+            font-size: 12.5px;
+            background: var(--off-bg);
+            color: var(--off);
+        }
+
+        .flag.on {
+            font-weight: 600;
+            border-color: currentColor;
+        }
+
+        .flag.on.error {
+            background: var(--err-bg);
+            color: var(--err);
+        }
+
+        .flag.on.warning {
+            background: var(--warn-bg);
+            color: var(--warn);
+        }
+
+        .flag.on.info {
+            background: var(--info-bg);
+            color: var(--info);
+        }
+
+        .flag.on.success {
+            background: var(--ok-bg);
+            color: var(--ok);
+        }
+
+        .mismatch {
+            color: var(--warn);
+            font-weight: 600;
+        }
+
+        .bad {
+            color: var(--err);
+        }
+
+        .good {
+            color: var(--ok);
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .note {
+            margin: 10px 0 0;
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+
+        code {
+            padding: 1px 6px;
+            border-radius: 4px;
+            font: 12.5px ui-monospace, Consolas, monospace;
+            letter-spacing: 0;
+            text-transform: none;
+            background: var(--off-bg);
+            color: var(--text);
+        }
+
+        button {
+            margin-left: auto;
+            padding: 3px 10px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            font: inherit;
+            font-size: 12.5px;
+            letter-spacing: 0;
+            text-transform: none;
+            background: var(--card);
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        button:hover {
+            border-color: var(--accent);
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 4px 0 14px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin: 0;
+        }
+
+        .ticks {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 2px;
+            font-size: 11.5px;
+            color: var(--muted);
         }
 
         /* The switch - the box around the slider */
         .switch {
             position: relative;
             display: inline-block;
+            flex: none;
             width: 60px;
             height: 34px;
         }
@@ -43,12 +290,9 @@
         .slider {
             position: absolute;
             cursor: pointer;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
+            inset: 0;
+            border-radius: 34px;
             background-color: #ccc;
-            -webkit-transition: .4s;
             transition: .4s;
         }
 
@@ -59,8 +303,8 @@
             width: 26px;
             left: 4px;
             bottom: 4px;
+            border-radius: 50%;
             background-color: white;
-            -webkit-transition: .4s;
             transition: .4s;
         }
 
@@ -68,99 +312,313 @@
             background-color: #2196F3;
         }
 
-        input:focus+.slider {
-            box-shadow: 0 0 1px #2196F3;
+        input:focus-visible+.slider {
+            box-shadow: 0 0 0 3px #bcd7fb;
         }
 
         input:checked+.slider:before {
-            -webkit-transform: translateX(26px);
-            -ms-transform: translateX(26px);
             transform: translateX(26px);
-        }
-
-        /* Rounded sliders */
-        .slider.round {
-            border-radius: 34px;
-        }
-
-        .slider.round:before {
-            border-radius: 50%;
         }
     </style>
 </head>
 
 <body>
-    <p>
-        <p>
-            Current: <label class="motor1-current"></label> A
-        </p>
-        <p>
-            Speed: <label class="motor1-speed"></label> QPPS
-        </p>
-        <p>
-            Encoder: <label class="motor1-encoder"></label> QP
-        </p>
-        <p>
-            Status: <label class="motor1-status"></label> 
-        </p>
-    </p><br />
+    <header>
+        <div>
+            <h1 id="title">RoboClaw</h1>
+            <div class="sub" id="where">Waiting for the server…</div>
+        </div>
+        <div class="pill" id="link-pill">Waiting for data</div>
+    </header>
 
-    <label for="motor-speed-value">Motor Speed:</label><br />
-    <input type="range" class="slider-options" id="motor-speed-value" name="motor-speed-value" list="motor-speeds"
-        min="-100" max="100" step="25" value="0" />
+    <main>
+        <section class="card">
+            <h2>Link</h2>
+            <dl>
+                <dt>Bridge</dt>
+                <dd id="bridge">—</dd>
+                <dt>Controller</dt>
+                <dd id="answering">—</dd>
+                <dt>Firmware</dt>
+                <dd id="version">—</dd>
+                <dt>Last reply</dt>
+                <dd id="last-ok">—</dd>
+                <dt>Failed polls</dt>
+                <dd id="error-count">—</dd>
+                <dt>Last error</dt>
+                <dd id="last-error">—</dd>
+                <dt>Failed attempts</dt>
+                <dd id="failed-attempts">—</dd>
+                <dt>Last failed attempt</dt>
+                <dd id="last-failed-attempt">—</dd>
+            </dl>
+        </section>
 
-    <datalist class="slider-list" id="motor-speeds">
-        <option value="-100" label="-100"></option>
-        <option value="-75" label="-75"></option>
-        <option value="-50" label="-50"></option>
-        <option value="-25" label="-25"></option>
-        <option value="0" label="0"></option>
-        <option value="25" label="25"></option>
-        <option value="50" label="50"></option>
-        <option value="75" label="75"></option>
-        <option value="100" label="100"></option>
-    </datalist>
-    <br />
-    <label >Motor State</label><br />
+        <section class="card">
+            <h2>Power and temperature</h2>
+            <dl>
+                <dt>Main battery</dt>
+                <dd id="main-battery">—</dd>
+                <dt>Logic battery</dt>
+                <dd id="logic-battery">—</dd>
+                <dt>Temperature 1</dt>
+                <dd id="temp1">—</dd>
+                <dt>Temperature 2</dt>
+                <dd id="temp2">—</dd>
+                <dt>Serial timeout</dt>
+                <dd id="serial-timeout">—</dd>
+            </dl>
+        </section>
 
-    <!-- Rounded switch -->
-    <label class="switch">
-        <input type="checkbox" class="switch-toggle-state motor-state-controller" name="motor-state-controller">
-        <span class="slider round"></span>
-    </label>
+        <section class="card">
+            <h2>Motor 1 control</h2>
+            <div class="control-row">
+                <label class="switch" title="Motor state">
+                    <input type="checkbox" id="motor-state" name="motor-state-controller" aria-label="Motor state">
+                    <span class="slider"></span>
+                </label>
+                <div>
+                    <div id="control-state">—</div>
+                    <div class="muted" id="control-error"></div>
+                </div>
+            </div>
+            <label for="motor-speed-value">Speed: <strong id="speed-label">0 %</strong></label>
+            <input type="range" id="motor-speed-value" name="motor-speed-value" min="-100" max="100" step="25" value="0">
+            <div class="ticks"><span>-100</span><span>-50</span><span>0</span><span>50</span><span>100</span></div>
+        </section>
 
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <section class="card wide">
+            <h2>Motors</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>Motor 1</th>
+                        <th>Motor 2</th>
+                    </tr>
+                </thead>
+                <tbody id="motor-rows"></tbody>
+            </table>
+        </section>
+
+        <section class="card wide">
+            <h2>Status <code id="status-raw">—</code></h2>
+            <p class="summary" id="status-summary">No status read yet.</p>
+            <ul class="flags" id="status-flags"></ul>
+        </section>
+
+        <section class="card wide">
+            <h2>PID settings <button type="button" id="refresh-settings">Read again</button></h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>Motor 1, sent by the script</th>
+                        <th>Motor 1, on the controller</th>
+                        <th>Motor 2, on the controller</th>
+                    </tr>
+                </thead>
+                <tbody id="pid-rows"></tbody>
+            </table>
+            <p class="note" id="setup-result"></p>
+        </section>
+    </main>
+
     <script src="/socket.io/socket.io.js"></script>
     <script>
+        const socket = io();
 
-        // Now we are getting the image and 
-        // displaying it via img tag 
-        //const imageEle = document.getElementById('image'); 
+        const $ = (id) => document.getElementById(id);
+        const DASH = '—';
+        const missing = (value) => value === null || value === undefined || value === '' || Number.isNaN(Number(value));
+        const fixed = (value, digits, unit = '') => missing(value) ? DASH : `${Number(value).toFixed(digits)}${unit}`;
+        const whole = (value) => missing(value) ? DASH : Number(value).toLocaleString('en-US');
 
-        // Connecting socket.io to localhost 
-        const socket = io();//io.connect('http://localhost:3000'); 
+        const show = (id, text, className) => {
+            const el = $(id);
+            el.textContent = text;
+            if (className !== undefined) el.className = className;
+        };
 
-        socket.on('motor-info-update',(info)=>{
-            console.log({info});
-            for(let [key,value] of Object.entries(info)){
-                $(`.motor1-${key}`).html(value);
+        /* ---------- table rows ---------- */
+
+        //command 47: 0x80 = nothing queued, 0 = the last command is running, n = commands waiting
+        const bufferText = (value) => missing(value) ? DASH : value == 128 ? 'empty' : value == 0 ? 'last command running' : `${value} queued`;
+
+        const MOTOR_ROWS = [
+            ['encoder', 'Encoder (counts)', whole],
+            ['speed', 'Speed (QPPS)', whole],
+            ['current', 'Current (A)', (v) => fixed(v, 2)],
+            ['duty', 'Duty cycle (%)', (v) => fixed(v, 1)],
+            ['buffer', 'Command buffer', bufferText],
+            ['max_current', 'Current limit (A)', (v) => fixed(v, 2)],
+        ];
+
+        $('motor-rows').innerHTML = MOTOR_ROWS.map(([key, label]) =>
+            `<tr><td>${label}</td><td id="m1-${key}">—</td><td id="m2-${key}">—</td></tr>`).join('');
+
+        //[group, key, label, decimals, step]: step is the controller's resolution, used to spot a value that did not stick
+        const PID_ROWS = [
+            ['velocity_pid', 'kp', 'Velocity P', 5, 1 / 65536],
+            ['velocity_pid', 'ki', 'Velocity I', 5, 1 / 65536],
+            ['velocity_pid', 'kd', 'Velocity D', 5, 1 / 65536],
+            ['velocity_pid', 'qpps', 'Velocity QPPS', 0, 1],
+            ['position_pid', 'kp', 'Position P', 3, 1 / 1024],
+            ['position_pid', 'ki', 'Position I', 3, 1 / 1024],
+            ['position_pid', 'kd', 'Position D', 3, 1 / 1024],
+            ['position_pid', 'kiMax', 'Position max I', 0, 1],
+            ['position_pid', 'deadzone', 'Position deadzone', 0, 1],
+            ['position_pid', 'min', 'Position min', 0, 1],
+            ['position_pid', 'max', 'Position max', 0, 1],
+        ];
+
+        $('pid-rows').innerHTML = PID_ROWS.map(([group, key, label]) =>
+            `<tr><td>${label}</td><td id="pid-${group}-${key}-sent">—</td><td id="pid-${group}-${key}-m1">—</td><td id="pid-${group}-${key}-m2">—</td></tr>`).join('');
+
+        /* ---------- status flags ---------- */
+
+        let status_catalog = null; //every known bit, sent by the server
+        let last_status_list = []; //fallback for scripts that only send the active flags
+
+        const renderStatus = (raw, active_list) => {
+            if (missing(raw)) {
+                show('status-raw', DASH);
+                show('status-summary', 'No status read yet.');
+                $('status-flags').innerHTML = '';
+                return;
+            }
+            raw = raw >>> 0;
+            show('status-raw', `0x${raw.toString(16).padStart(8, '0')}`);
+
+            const catalog = status_catalog || active_list || [];
+            const chips = [];
+            let known = 0;
+            const count = { error: 0, warning: 0, info: 0 };
+
+            chips.push({ text: 'System normal', type: 'success', on: raw == 0 });
+            for (const { flag, data, type } of catalog) {
+                known = (known | flag) >>> 0;
+                const on = (raw & flag) !== 0;
+                if (on && type in count) count[type]++;
+                chips.push({ text: data, type, on });
+            }
+
+            //bits the manual does not describe are still shown
+            const unknown = status_catalog ? (raw & ~known) >>> 0 : 0;
+            for (let bit = 0; bit < 32; bit++) {
+                if (unknown & (1 << bit)) {
+                    count.warning++;
+                    chips.push({ text: `Bit ${bit} (not in the manual)`, type: 'warning', on: true });
+                }
+            }
+
+            const part = (n, word) => `${n || 'No'} ${word}${n == 1 ? '' : 's'}`;
+            show('status-summary', raw == 0 ? 'System normal.' :
+                `${part(count.error, 'error')} · ${part(count.warning, 'warning')} · ${part(count.info, 'signal')}`,
+                'summary ' + (count.error ? 'bad' : ''));
+
+            $('status-flags').innerHTML = '';
+            for (const chip of chips) {
+                const li = document.createElement('li');
+                li.className = `flag ${chip.type}${chip.on ? ' on' : ''}`;
+                li.textContent = chip.text;
+                $('status-flags').appendChild(li);
+            }
+        };
+
+        /* ---------- full update (test/index.js) ---------- */
+
+        let controls_synced = false;
+
+        const linkPill = (link) => {
+            if (link.bridge != 'connected') return [`Bridge ${link.bridge}`, 'pill err'];
+            if (link.answering) return ['Controller answering', 'pill ok'];
+            if (link.last_ok == null && link.error_count == 0) return ['Connecting…', 'pill'];
+            return ['Controller not answering', 'pill err'];
+        };
+
+        socket.on('status-catalog', (catalog) => {
+            status_catalog = catalog;
+        });
+
+        socket.on('driver-telemetry', (t) => {
+            const { link, controller, power, control, setup } = t;
+
+            show('title', `RoboClaw ${link.address}`);
+            show('where', `${link.host}:${link.port}${controller.version ? ' · ' + controller.version : ''}`);
+            const [pill_text, pill_class] = linkPill(link);
+            show('link-pill', pill_text, pill_class);
+
+            show('bridge', link.bridge, link.bridge == 'connected' ? 'good' : 'bad');
+            show('answering', link.answering ? 'answering' : 'not answering', link.answering ? 'good' : 'bad');
+            show('version', controller.version || DASH);
+            show('last-ok', link.last_ok == null ? 'never' : `${((t.now - link.last_ok) / 1000).toFixed(1)} s ago`);
+            show('error-count', whole(link.error_count));
+            show('last-error', link.last_error ? `${link.last_error.text} (${((t.now - link.last_error.at) / 1000).toFixed(0)} s ago)` : 'none');
+            //every try that failed, including the ones the next try fixed; a poll only fails after 3 of them in a row
+            show('failed-attempts', missing(link.failed_attempts) ? DASH : `${whole(link.failed_attempts)} (each read gets 3 tries)`);
+            const attempt = link.last_failed_attempt;
+            show('last-failed-attempt', attempt ? `${attempt.error} (${((t.now - attempt.at) / 1000).toFixed(0)} s ago)` : 'none');
+
+            show('main-battery', fixed(power.main_battery, 2, ' V'));
+            show('logic-battery', missing(power.logic_battery) ? DASH :
+                power.logic_battery < 1 ? `${fixed(power.logic_battery, 2, ' V')} (nothing on LB+/LB-)` : fixed(power.logic_battery, 2, ' V'));
+            show('temp1', fixed(power.temp1, 1, ' °C'));
+            show('temp2', fixed(power.temp2, 1, ' °C'));
+            show('serial-timeout', missing(controller.serial_timeout) ? DASH : controller.serial_timeout == 0 ? 'off' : `${controller.serial_timeout} ms`);
+
+            for (const motor of ['m1', 'm2']) {
+                for (const [key, , format] of MOTOR_ROWS) show(`${motor}-${key}`, format(t[motor][key]));
+            }
+
+            renderStatus(t.status.raw);
+
+            for (const [group, key, , digits, step] of PID_ROWS) {
+                const sent = setup[group].sent[key];
+                const m1 = t.m1[group] ? t.m1[group][key] : null;
+                const m2 = t.m2[group] ? t.m2[group][key] : null;
+                const differs = !missing(sent) && !missing(m1) && Math.abs(sent - m1) > step;
+                show(`pid-${group}-${key}-sent`, fixed(sent, digits));
+                show(`pid-${group}-${key}-m1`, fixed(m1, digits) + (differs ? ' ≠' : ''), differs ? 'mismatch' : '');
+                $(`pid-${group}-${key}-m1`).title = differs ? 'Differs from what the script sent' : '';
+                show(`pid-${group}-${key}-m2`, fixed(m2, digits));
+            }
+            show('setup-result', `When it connected, the script sent motor 1's velocity PID (${setup.velocity_pid.result}) and position PID (${setup.position_pid.result}). "On the controller" is read back from the RoboClaw.`);
+
+            show('control-state', control.running ? `Running at ${control.percent} %` : `Stopped (speed set to ${control.percent} %)`);
+            show('control-error', control.last_error ? `Last command failed: ${control.last_error}` : '');
+
+            if (!controls_synced) { //show the real state when the page is opened while the motor runs
+                controls_synced = true;
+                $('motor-state').checked = control.running;
+                $('motor-speed-value').value = control.percent;
+                show('speed-label', `${control.percent} %`);
             }
         });
-    </script>
-    <script>
-        $(document).ready(function () {
 
-            $('.slider-options').change(function () {
-                console.log( $(this).attr('name'), $(this).val());
-                socket.emit( $(this).attr('name'), $(this).val());
-            });
+        /* ---------- older scripts (motor-timeout*.js) send only motor 1 ---------- */
 
-            $('.switch-toggle-state').change(function () {
-                console.log( $(this).attr('name'), $(this).is(":checked"));
-                socket.emit( $(this).attr('name'), $(this).is(":checked"));
-            });
-
+        socket.on('motor-info-update', (info) => {
+            if ('encoder' in info) show('m1-encoder', whole(info.encoder));
+            if ('speed' in info) show('m1-speed', whole(info.speed));
+            if ('current' in info) show('m1-current', fixed(info.current, 2));
+            if ('status' in info) {
+                const list = Array.isArray(info.status) ? info.status.filter((s) => s.flag) : null;
+                const raw = list ? list.reduce((acc, s) => (acc | s.flag) >>> 0, 0) : info.status;
+                renderStatus(raw, list);
+            }
+            show('link-pill', 'Receiving data', 'pill ok');
         });
+
+        socket.on('connect', () => show('link-pill', 'Waiting for data', 'pill'));
+        socket.on('disconnect', () => show('link-pill', 'Server disconnected', 'pill err'));
+
+        /* ---------- controls ---------- */
+
+        $('motor-speed-value').addEventListener('input', (e) => show('speed-label', `${e.target.value} %`));
+        $('motor-speed-value').addEventListener('change', (e) => socket.emit('motor-speed-value', e.target.value));
+        $('motor-state').addEventListener('change', (e) => socket.emit('motor-state-controller', e.target.checked));
+        $('refresh-settings').addEventListener('click', () => socket.emit('refresh-settings'));
     </script>
 </body>
 

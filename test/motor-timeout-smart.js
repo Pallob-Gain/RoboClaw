@@ -70,8 +70,8 @@ motor_driver.onError((err) => {
     }
 });
 
-//browser input is untrusted: keep the speed within 0..100 % and the state a real boolean
-const toPercent = (value) => Math.min(100, Math.max(0, Number(value) || 0));
+//browser input is untrusted: keep the speed within -100..100 % (negative = reverse) and the state a real boolean
+const toPercent = (value) => Math.min(100, Math.max(-100, Number(value) || 0));
 
 let motor_last_percent = 0;
 let motor_last_state = false;
