@@ -9,7 +9,7 @@ const { serialSystem, roboClaw, ExactMotorDriver } = require('../lib/index.js');
 
 const SERVER_PORT = 3021;
 
-const MOTOR_ID = 129;
+const MOTOR_ID = 130;
 
 const serial_system = new serialSystem();
 
@@ -20,8 +20,8 @@ exact_motor_driver.setAddress(MOTOR_ID);
 
 
 // Replace with your server details: software used to config: USR-M0 V2.2.6.1.exe
-const motorDriverHost = '192.168.0.31'; // Replace with server IP or hostname
-const motorDriverPort = 20131; // Replace with the server's port
+const motorDriverHost = '192.168.0.30'; // Replace with server IP or hostname
+const motorDriverPort = 20130; // Replace with the server's port
 
 // Create a new TCP socket
 const client = new net.Socket();
@@ -53,13 +53,12 @@ serial_system.onOpen(() => {
 });
 
 
-serial_system.onWrite(async (data, cb) => {
-    await client.write(data);
-    cb(null);
+serial_system.onWrite((data, cb) => {
+    client.write(data, (err) => cb(err || null));
 });
 
 serial_system.onClose(() => {
-    client.close();
+    client.destroy(); //net.Socket has no close()
 }); //close serial
 
 let motor_settings = {
@@ -74,7 +73,7 @@ let motor_settings = {
         ki: 4.0000,
         kd: 4000.0000,
         kiMax: 33,
-        deadzoon: 10,
+        deadzone: 10,
         min: 0,
         max: 38880,
         accel: 5000,
@@ -109,9 +108,13 @@ motor_driver.onError((err) => {
     }
 });
 
+//browser input is untrusted: keep the speed within 0..100 % and the state a real boolean
+const toPercent = (value) => Math.min(100, Math.max(0, Number(value) || 0));
+
 let motor_last_percent = 0;
 let motor_last_state = false;
 const setMotorState = async (state) => {
+    state = state === true;
     motor_last_state = state;
     try {
         if (state) await exact_motor_driver.speedAccelM1(110 * (motor_last_percent / 100), 400);
@@ -126,7 +129,7 @@ const setMotorState = async (state) => {
 }
 
 const setMotorSpeed = async (speed) => {
-    motor_last_percent = Number(speed);
+    motor_last_percent = toPercent(speed);
     try {
         if (motor_last_state) await exact_motor_driver.speedAccelM1(2000 * (motor_last_percent / 100), 500);
     }
@@ -160,16 +163,6 @@ io.on('connection', io_client => {
         catch (err) {
             console.log('error:', err);
         }
-    });
-
-    io_client.on('laser-intensity-value', async (data) => {
-        console.log('laser-intensity-value', data);
-        await setLaserIntensity(data);
-    });
-
-    io_client.on('laser-state-controller', async (data) => {
-        console.log('laser-state-controller', data);
-        await setLaserState(data);
     });
 
     io_client.on('disconnect', () => {

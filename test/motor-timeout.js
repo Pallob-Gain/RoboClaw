@@ -35,7 +35,7 @@ let motor_settings = {
         ki: 4.0000,
         kd: 4000.0000,
         kiMax: 33,
-        deadzoon: 10,
+        deadzone: 10,
         min: 0,
         max: 38880,
         accel: 5000,
@@ -68,18 +68,29 @@ motor_driver.onError((err) => {
     }
 });
 
+//browser input is untrusted: keep the speed within 0..100 % and the state a real boolean
+const toPercent = (value) => Math.min(100, Math.max(0, Number(value) || 0));
+
 let motor_last_percent = 0;
 let motor_last_state = false;
 let motor_running_thread=null;
+//bumped by every start and stop; a start that was overtaken while awaiting must not start its refresh timer
+let motor_spin_generation=0;
 
 const motor_command_timeout=3000;
 
-const startMotorSpin=async (speed)=>{
+const stopRefreshThread=()=>{
     if(motor_running_thread)clearInterval(motor_running_thread);
+    motor_running_thread=null;
+}
+
+const startMotorSpin=async (speed)=>{
+    const generation=++motor_spin_generation;
+    stopRefreshThread();
 
     await exact_motor_driver.setM1SpeedAccelTimeout(speed,12000,motor_command_timeout);
 
-    //await exact_motor_driver.stopBothMotors();
+    if(generation!==motor_spin_generation)return; //a newer start or a stop arrived meanwhile
 
     motor_running_thread=setInterval((async (speed)=>{
         try{
@@ -91,11 +102,13 @@ const startMotorSpin=async (speed)=>{
     }).bind(null,speed),(2/3)*motor_command_timeout);
 }
 const stopMotorSpin=async ()=>{
-    if(motor_running_thread)clearInterval(motor_running_thread);
+    motor_spin_generation++;
+    stopRefreshThread();
     await exact_motor_driver.stopBothMotors();
 }
 
 const setMotorState = async (state) => {
+    state = state === true;
     motor_last_state = state;
     try {
         if (state) await startMotorSpin(110 * (motor_last_percent / 100));
@@ -109,7 +122,7 @@ const setMotorState = async (state) => {
 }
 
 const setMotorSpeed = async (speed) => {
-    motor_last_percent = Number(speed);
+    motor_last_percent = toPercent(speed);
     try {
         if (motor_last_state) await startMotorSpin(110 * (motor_last_percent / 100));
     }
@@ -143,16 +156,6 @@ io.on('connection', io_client => {
         catch (err) {
             console.log('error:', err);
         }
-    });
-
-    io_client.on('laser-intensity-value', async (data) => {
-        console.log('laser-intensity-value', data);
-        await setLaserIntensity(data);
-    });
-
-    io_client.on('laser-state-controller', async (data) => {
-        console.log('laser-state-controller', data);
-        await setLaserState(data);
     });
 
     io_client.on('disconnect', () => {

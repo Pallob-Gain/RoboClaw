@@ -1,6 +1,9 @@
 # Ignore Windows desktop configuration files
 **/desktop.ini
 
+# Visual Studio workspace state
+.vs/
+
 #git rm --cached -r **/desktop.ini
 
 # Logs
