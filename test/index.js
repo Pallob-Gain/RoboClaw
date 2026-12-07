@@ -20,8 +20,8 @@ exact_motor_driver.setAddress(MOTOR_ID);
 
 
 // Replace with your server details: software used to config: USR-M0 V2.2.6.1.exe
-const motorDriverHost = '192.168.0.31'; // Replace with server IP or hostname
-const motorDriverPort = 20131; // Replace with the server's port
+const motorDriverHost = '192.168.0.30'; // Replace with server IP or hostname
+const motorDriverPort = 20129; // Replace with the server's port
 
 // Create a new TCP socket
 const client = new net.Socket();
