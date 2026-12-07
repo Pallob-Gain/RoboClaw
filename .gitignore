@@ -1,4 +1,4 @@
-# Ignore Windows desktop configuration files
+# Ignore Windows desktop configuration files (del /s /ah desktop.ini)
 **/desktop.ini
 
 # Visual Studio workspace state
