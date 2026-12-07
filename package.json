@@ -1,7 +1,18 @@
 {
   "name": "roboclaw",
   "version": "1.0.40",
-  "description": "",
+  "description": "Control BasicMicro RoboClaw motor controllers from Node.js over USB, UART or a TCP serial bridge (packet serial)",
+  "keywords": [
+    "roboclaw",
+    "basicmicro",
+    "motor-controller",
+    "motor",
+    "robotics",
+    "serial",
+    "packet-serial",
+    "encoder",
+    "pid"
+  ],
   "main": "./lib/index.js",
   "scripts": {
     "test": "node --test ./test/roboclaw.test.js",
@@ -12,6 +23,10 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Pallob-Gain/RoboClaw.git"
+  },
+  "homepage": "https://github.com/Pallob-Gain/RoboClaw#readme",
+  "bugs": {
+    "url": "https://github.com/Pallob-Gain/RoboClaw/issues"
   },
   "author": "Pallob K. Gain",
   "license": "ISC",
