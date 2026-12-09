@@ -9,7 +9,7 @@ const { serialSystem, roboClaw, ExactMotorDriver } = require('../lib/index.js');
 
 const SERVER_PORT = Number(process.env.CONTROL_PORT) || 3021;
 
-const MOTOR_ID = Number(process.env.ROBOCLAW_ADDRESS) || 129;
+const MOTOR_ID = Number(process.env.ROBOCLAW_ADDRESS) || 130;
 
 //true prints every packet; very noisy while the page is polling
 const DEBUG_LINK = false;
@@ -25,7 +25,7 @@ exact_motor_driver.setAddress(MOTOR_ID);
 // Replace with your server details: software used to config: USR-M0 V2.2.6.1.exe
 // (or start with ROBOCLAW_HOST / ROBOCLAW_PORT / ROBOCLAW_ADDRESS set)
 const motorDriverHost = process.env.ROBOCLAW_HOST || '192.168.0.30'; // Replace with server IP or hostname
-const motorDriverPort = Number(process.env.ROBOCLAW_PORT) || 20129; // Replace with the server's port
+const motorDriverPort = Number(process.env.ROBOCLAW_PORT) || 20130; // Replace with the server's port
 
 
 // Create a new TCP socket
