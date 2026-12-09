@@ -4,7 +4,7 @@ A Node.js library for BasicMicro RoboClaw motor controllers. It talks the RoboCl
 
 - Read encoders, speeds, currents, duty cycles, voltages, temperatures, status flags, PID settings and the firmware version.
 - Drive motors by duty cycle, speed, speed with acceleration, distance or position.
-- Every request goes through one queue: replies are checked with the CRC, failed requests are retried, and stop commands go to the front.
+- Every request goes through one queue: replies are checked with the CRC, late replies to earlier requests are skipped, failed requests are retried, and stop commands go to the front.
 - `ExactMotorDriver` binds one controller address, so you don't repeat it on every call, and can keep a motor running only while your program is alive.
 
 This is an independent library; it is not made by BasicMicro. The RoboClaw datasheet and user manual are in [`info/`](info/).
@@ -152,7 +152,7 @@ await motor.setM1SpeedAccelAuto(1000, 500);      // speed (counts/s), accel, ref
 await motor.setM2SpeedAccelAuto(-800, 500, 3000);
 ```
 
-These commands run the motor for a limited distance and send the command again every `timeout / 2` ms. If your program stops, or the refreshes fail for `timeout` ms, the motor stops on its own once the last distance runs out (a few seconds). Any other drive command for that channel on the same `ExactMotorDriver`, such as `stopM1()` or `setM1Speed()`, cancels the auto action. A speed of 0 stops the motor.
+These commands run the motor for a limited distance and send the command again every `timeout / 2` ms. If your program stops, or the refreshes fail for `timeout` ms, the motor stops on its own once the last distance runs out (a few seconds). Any other drive command for that channel on the same `ExactMotorDriver`, such as `stopM1()` or `setM1Speed()`, cancels the auto action. A speed of 0 stops the motor. If a stop comes before the first auto command was sent, that command is cancelled and the `setM1SpeedAccelAuto()` promise rejects with `Task got cancelled`.
 
 You can also let the controller stop the motors itself when the serial link goes quiet: `setSerialTimeout(ms)`.
 
@@ -198,7 +198,7 @@ Every drive command resolves to `true` when the controller acknowledges it.
 | `setM1SpeedTimeout(speed, timeoutMs = 2000, instant = true)`, `setM2SpeedTimeout(...)` | Runs for about `timeoutMs`: the distance is speed × time | 41, 42 |
 | `setM1SpeedAccelTimeout(speed, accel = 500, timeoutMs = 3000, instant = true)`, `setM2SpeedAccelTimeout(...)` | Ramps up, then runs for about `timeoutMs` (at least 2 s at full speed) | 44, 45 |
 | `setM1Position(position, { accel, speed, decel, instant })`, `setM2Position(...)` | Move to an encoder position. `accel`, `speed` and `decel` default to 12000 | 65, 66 |
-| `stopM1()`, `stopM2()` | Speed 0, sent ahead of any queued reads | 35, 36 |
+| `stopM1()`, `stopM2()` | Speed 0, sent ahead of queued requests; cancels the unsent drive commands for that motor (and mixed-mode ones), which reject with `Task got cancelled`, so drive calls you don't await need a `.catch` | 35, 36 |
 | `stopBothMotors()` | Cancels every queued request, then stops both motors, ahead of anything else | 0, 4 |
 | `setEncM1(count)`, `setEncM2(count)` | Set an encoder counter | 22, 23 |
 | `resetEncoders()` | Set both encoder counters to 0 | 20 |
@@ -299,7 +299,7 @@ await roboclaw.command(128, 35, [0, 0, 0x03, 0xE8]); // command 35: M1 speed 100
 |---|---|---|
 | `raw` | `false` | `readData`: resolve to the reply bytes (a `Buffer`) instead of a big-endian number |
 | `terminate` | none | `readData`: a byte that ends a reply shorter than `length`, eg. `0` for the version string |
-| `timeout` | `100` | ms to wait for the reply |
+| `timeout` | `roboclaw.reply_timeout` (100) | ms to wait for the reply |
 | `retry` | `true` | `false`: try only once |
 | `priority` | `false` | `true`: go ahead of queued requests that aren't priority |
 | `crc` | `true` | `readData`: check the reply's CRC |
@@ -311,10 +311,11 @@ await roboclaw.command(128, 35, [0, 0, 0x03, 0xE8]); // command 35: M1 speed 100
 ## How requests are sent
 
 - **One at a time.** Requests wait in a queue and go out one by one, so you can call methods from anywhere without the replies mixing.
-- **Timeouts.** Each request waits up to 100 ms for its reply (200 ms for the status).
-- **Retries.** A request that fails is tried up to 3 times, with a 15 ms pause in between, so the controller can drop a partial packet. Moves added to the buffer (`instant = false`) are tried only once: if just the acknowledgement was lost, a retry would queue the move twice.
-- **Stops first.** `stopM1()`, `stopM2()` and `stopBothMotors()` go ahead of queued reads. `stopBothMotors()` also cancels them.
-- **Counting failures.** `roboclaw.failed_attempts` counts every failed try, including ones a retry then fixed, and `roboclaw.last_failed_attempt` holds `{ error, at }` for the latest. A count that keeps rising points at noise on the wires or a second program on the link.
+- **Timeouts.** Each request waits up to `roboclaw.reply_timeout` ms for its reply (default 100; at least 200 for the status). If the reply is late, the request keeps listening while the line settles: at least 15 ms, then until 20 ms pass without a byte, at most 300 ms. A late reply to that same request still completes it, so it isn't sent twice; a late acknowledgement counts only if nothing but replies and acknowledgements came before it. On a link that can take longer than 100 ms to answer, such as a serial bridge over Wi-Fi, raise `reply_timeout`: a reply that arrives after the next request was sent can't be told apart from that request's reply, because the protocol has no sequence numbers.
+- **Late replies are dropped.** RoboClaw answers requests in order, so the reply to a request is the last thing it sends. A read takes the frame whose CRC matches its address and command, and skips anything in front of it, such as replies to earlier requests that timed out. When other bytes came first, it waits until the line has been quiet for 20 ms (at most 60 ms) and takes the last such frame. More than 51 unrecognized bytes in front of a reply are noise, and a CRC match behind them is not trusted. A write takes a lone 0xFF at once. With other bytes around it, or for a second after a timeout, it waits until the line has been quiet for 15 ms (30 ms after a timeout) and takes the last 0xFF that isn't part of a complete reply, if that is the last byte received or only replies came before it. A stop's acknowledgement must be the last byte, with only complete replies and acknowledgements in front of it; otherwise the stop is sent again. Bytes that arrive while no reply is expected are dropped: the next request waits until the line has been quiet for 20 ms. It waits at most 300 ms while late replies keep coming, 35 ms if only noise arrives, and 15 ms for a stop or while a stop is queued. The first request after `open()` also waits 30 ms for bytes a serial bridge may still deliver from before the connection.
+- **Retries.** A request that fails is tried up to 3 times, with at least 15 ms in between, so the controller can drop a partial packet. Moves added to the buffer (`instant = false`) are tried only once: if just the acknowledgement was lost, a retry would queue the move twice.
+- **Stops first.** `stopM1()`, `stopM2()` and `stopBothMotors()` go ahead of queued requests, including one that is still waiting for a quiet line. `stopM1()` and `stopM2()` also cancel the unsent drive commands for that motor, and `stopBothMotors()` cancels every queued request, so nothing drives the motor again after the stop. A stop still waits for the request already on the wire: up to that request's timeout (`reply_timeout`, at least 200 ms for `readDriverStatus()`, or its `timeout` option) + 15 ms. If that request fails, the stop goes before its retry, and a drive command for the stopped motor isn't retried at all.
+- **Counting failures.** `roboclaw.failed_attempts` counts every failed try, including ones a retry then fixed, and `roboclaw.last_failed_attempt` holds `{ error, at }` for the latest. `roboclaw.discarded_bytes` counts received bytes that were dropped as late replies or noise, and `roboclaw.late_replies` counts replies that came after the timeout but still completed their request. Counts that keep rising point at noise on the wires, a link that delays replies past the timeout (a serial bridge, Wi-Fi), or a second program on the link.
 - **Pausing the queue.** `roboclaw.stop()` rejects every queued request and stops accepting new ones, and `roboclaw.start()` accepts them again. Neither moves or stops a motor.
 
 ## Errors and troubleshooting
@@ -325,12 +326,16 @@ Failed requests reject with an `Error` or a string, so log `err.message || err`.
 |---|---|
 | `GETVERSION is not responding within 100ms (no reply at all: …)` | Nothing came back. Check the address, the baud rate, that the controller is in packet serial mode, and the S1/S2 wiring (your TX to S1, your RX to S2, and a shared ground). |
 | `… (reply cut short: N byte(s) arrived)` | Part of a reply arrived. Usually timing or noise; on old firmware, see [Firmware notes](#firmware-notes). |
-| `CRC mismatch for X! Received […], which is a valid reply to Y: a late or misdirected reply.` | The bytes were a reply to a different command: usually a second program on the same link. |
+| `X is not responding within 100ms (only replies to other packets arrived). Received […], which holds late replies to …` | Replies to earlier requests arrived, but none to this one. The link delays replies past the timeout (a serial bridge, Wi-Fi), or a second program shares it. |
+| `CRC mismatch for X! Received […], which is a valid reply to Y: a late or misdirected reply.` | The bytes were a reply to a different command: a late reply, or a second program on the same link. |
+| `CRC mismatch for X! Received […], which is a reply to X with N data byte(s) instead of M.` | The controller answered with a different reply length than this library expects: check [Firmware notes](#firmware-notes). |
 | `CRC mismatch for X! Received […], which is not a valid reply to any command: corrupted or mixed bytes.` | The bytes were damaged: usually electrical noise. Use short or twisted serial wires, kept away from the motor wires. |
-| `X is not responding!` | A write command got a reply other than the 0xFF acknowledgement. |
+| `X is not responding within 100ms (no acknowledgement). Received […]` | A write command got bytes back, but no 0xFF acknowledgement. |
 | `Motor driver is not listening.` / `Motor driver is not defined.` | The link isn't open: call `open()` first, or open it again after a close. |
 | `Pending task canceled` | The link closed while the request was queued. |
-| `Task got cancelled` | `stopBothMotors()` cleared the queue. |
+| `Communication has not been established yet.` | The link closed before or while the request waited to be sent. |
+| `The link was closed or reopened before X was sent.` | The link closed and opened again while the request waited for a quiet line. It isn't sent on the new link. |
+| `Task got cancelled` | `stopBothMotors()` cleared the queue, or `stopM1()` / `stopM2()` removed a queued drive command for that motor. |
 | `Driver ID is not defined or motor driver is not placed` | `ExactMotorDriver` was used before `setAddress()`. |
 
 To check a TCP bridge without moving anything, run the read-only probe from a clone of this repository. It asks every address (128–135) for its firmware version and prints what comes back:
